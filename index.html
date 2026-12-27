@@ -69,7 +69,7 @@ body:not([data-s=setup]) .clip{display:none}
 .tab[aria-pressed=true]{background:#000;color:var(--yellow);transform:translateY(-6px);box-shadow:0 6px 0 #000}
 #pool{margin-top:16px}
 .links{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:4px}
-.bar{position:sticky;bottom:0;margin:10px calc(var(--pad)*-1) 0;padding:12px var(--pad) max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--yellow) 12px)}
+.bar{position:sticky;z-index:2;bottom:0;margin:10px calc(var(--pad)*-1) 0;padding:12px var(--pad) max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--yellow) 12px)}
 .bar .txt{display:block;margin:0 auto;padding-bottom:4px}
 
 /* a turn */
@@ -82,7 +82,7 @@ body:not([data-s=setup]) .clip{display:none}
 #tally li{flex:none;padding:3px 10px;border:2px solid #000;border-radius:7px;font-size:15px;font-weight:650;white-space:nowrap}
 #tally .on{background:#000;color:var(--yellow)}
 .line{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px var(--pad);display:flex;flex-direction:column;gap:6px;outline:0}
-.sp{flex:none;display:grid;position:relative;grid-template-columns:auto minmax(0,1fr) auto;column-gap:13px;align-items:center;min-height:58px;padding:6px 12px;border-radius:7px;background:var(--c);color:var(--o);text-decoration:none}
+.sp{flex:none;isolation:isolate;display:grid;position:relative;grid-template-columns:auto minmax(0,1fr) auto;column-gap:13px;align-items:center;min-height:58px;padding:6px 12px;border-radius:7px;background:var(--c);color:var(--o);text-decoration:none}
 .sp b{font:400 32px/1 Cap,Georgia,serif}
 /* a hidden widest year in every card keeps the titles in one line, at any text size */
 .sp b::after{content:"2024";display:block;height:0;overflow:hidden;visibility:hidden}
@@ -150,6 +150,23 @@ a.w::after{content:"";position:absolute;inset:0}
 #stand b{font:400 25px/1 Cap,Georgia,serif}
 .stack{display:grid;gap:6px}
 
+/* leaderboard */
+#lbt{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 4px}
+#lbt button{min-height:46px;padding:4px;border:3px solid #000;border-radius:10px;background:none;font-size:15px;font-weight:700;line-height:1.1}
+#lbt [aria-pressed=true]{background:#000;color:var(--yellow)}
+.pr{margin:14px 0;padding:13px 14px 15px;border-radius:12px;background:#000;color:var(--yellow)}
+.pr label{display:block;font-weight:700;margin-bottom:9px}
+.prr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.prr input{width:100%;min-height:48px;border:0;border-radius:9px;background:#fff;color:#000;padding:0 12px;font-weight:600}
+.prr button{min-height:48px;padding:0 20px;border:0;border-radius:9px;background:var(--yellow);color:#000;font-weight:750}
+.pr :focus-visible{outline-color:var(--yellow)}
+.ranks{list-style:none;padding:0!important}
+.ranks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:8px 10px!important;margin:0!important;border-top:3px solid #000;font-weight:650}
+.ranks .rk{min-width:1.3em}.ranks .nm{overflow-wrap:anywhere}
+.ranks b{font:400 25px/1 Cap,Georgia,serif}
+.ranks .me{background:#000;color:var(--yellow)}
+#over .bd .fine{margin:6px 0 10px}.bd .fine:empty{display:none}
+
 /* sheets */
 dialog{width:100%;max-width:560px;max-height:92dvh;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:24px var(--pad) max(24px,env(safe-area-inset-bottom));background:#fff;color:#000;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -197,7 +214,7 @@ dialog li::marker{font-weight:800}
 
   <p id="pool" aria-live="polite"></p>
 
-  <div class="links"><button type="button" class="txt" id="howto">How to play</button><button type="button" class="txt" id="hist">Songs played</button><button type="button" class="txt" id="share">Share the game</button></div>
+  <div class="links"><button type="button" class="txt" id="ranks">Leaderboard</button><button type="button" class="txt" id="howto">How to play</button><button type="button" class="txt" id="hist">Songs played</button><button type="button" class="txt" id="share">Share the game</button></div>
   <p class="fine">Clips and song search by <a href="https://www.deezer.com" target="_blank" rel="noopener">Deezer</a>, for private, non-commercial use.</p>
 
   <div class="bar"><button type="button" class="big" id="go">Start the game</button><button type="button" class="txt" id="fresh" hidden>Start a new game</button></div>
@@ -212,6 +229,7 @@ dialog li::marker{font-weight:800}
 <section id="over" class="scr" hidden aria-label="Result">
   <h1 id="oh"></h1>
   <p id="ob"></p>
+  <div id="overb" hidden><h2>Leaderboard: <span class="bn"></span></h2><div class="bd"></div></div>
   <h2 id="standt">Cards</h2><ol id="stand"></ol>
   <h2 id="lastt">The one that got you</h2><div id="last" class="stack"></div>
   <h2 id="tlt"></h2><p class="fine">Tap the play button for the clip, or the song to open it in Spotify.</p><div id="tl" class="stack"></div>
@@ -233,9 +251,17 @@ dialog li::marker{font-weight:800}
   <h3>Same year twice</h3>
   <p>Two songs from the same year can go either way round.</p>
   <h3>Solo</h3>
-  <p>Keep placing songs until your first mistake. This phone remembers your best run.</p>
+  <p>Keep placing songs until your first mistake. This phone remembers your best run at each difficulty, and you can put it on the leaderboard.</p>
   <h3>A year looks wrong?</h3>
   <p>Years are when a song first came out, and a few may be off. Tap “Wrong year?” after the reveal and that song won’t come up again.</p>
+</dialog>
+
+<dialog id="lb" aria-labelledby="lb-h">
+  <button type="button" class="txt x">Close</button>
+  <h2 id="lb-h">Leaderboard</h2>
+  <p>Best solo runs, with a board for each difficulty.</p>
+  <div id="lbt" role="group" aria-label="Difficulty"></div>
+  <div class="bd"></div>
 </dialog>
 
 <dialog id="pl" aria-labelledby="pl-h">
@@ -5715,12 +5741,47 @@ for (const line of $('#songs').textContent.trim().split('\n')) {
 const spotifyLink = s => 'https://open.spotify.com/search/' + encodeURIComponent(`${s.t} ${s.a.replace(/ feat\. .*$/, '')}`);
 
 /* ---------- saved on this phone ---------- */
-const S = { g: ['pop', 'rock'], l: 'H', mode: 'teams', n: 2, names: [], played: {}, bad: {}, best: 0, game: null };
+const S = { g: ['pop', 'rock'], l: 'H', mode: 'teams', n: 2, names: [], played: {}, bad: {}, bests: {}, sent: {}, due: {}, who: '', game: null };
 try { Object.assign(S, JSON.parse(localStorage.getItem('first-pressing-game') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('first-pressing-game', JSON.stringify(S)); } catch {} };
 const maskOf = ids => GENRES.reduce((m, [id], i) => ids.includes(id) ? m | 1 << i : m, 0);
 const teamName = i => (S.names[i] || '').trim() || `Team ${i + 1}`;
 if (S.game && !(S.game.teams?.length && S.game.teams.every(t => t.cards.every(k => BY_KEY.has(k))))) S.game = null;
+
+/* ---------- the family leaderboard ---------- */
+const BOARD = 'https://claude-hitster-default-rtdb.europe-west1.firebasedatabase.app', BOARDS = [['H', 'Hits'], ['M', 'Medium'], ['D', 'Deep cuts'], ['X', 'Mixed']];
+const boardOf = l => l.length === 1 ? l : 'X';
+/* one line per name: the same name on another phone is the same player */
+const whoKey = n => n.normalize('NFC').toLowerCase().replace(/[.$#[\]/\u0000-\u001f\u007f]/g, '_');
+async function net(path, body) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+  try { const r = await fetch(`${BOARD}/scores/${path}.json`, { method: body ? 'PUT' : 'GET', body: body && JSON.stringify(body), signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error('board'), { status: r.status }); return await r.json(); } finally { clearTimeout(t); }
+}
+/* a score that can't be sent now is kept and sent later */
+async function send(b) {
+  const d = S.due[b]; if (!d) return true;
+  try { await net(`${b}/${encodeURIComponent(whoKey(d.n))}`, d); }
+  catch (e) { if (e.status !== 401 && e.status !== 403) return false; /* refused: this name already has an equal or better score */ }
+  S.sent[b] = Math.max(S.sent[b] || 0, d.s); if (S.due[b] === d) delete S.due[b]; save(); return true;
+}
+const sendAll = () => { if (BOARD) for (const b of Object.keys(S.due)) send(b); };
+let looking = 0;
+async function board(b, box, ask) {
+  const me = ++looking, best = S.bests[b] || 0, list = el('ol', 'ranks'), note = el('p', 'fine', 'Loading…'), out = [];
+  if (ask && best > (S.sent[b] || 0) && !S.due[b]) {
+    const f = el('form', 'pr'), lab = el('label', '', `Put your best, ${best}, on the leaderboard`), row = el('div', 'prr'), i = el('input'), go = el('button', '', 'Add'); i.id = box.id + '-n'; lab.htmlFor = i.id;
+    i.maxLength = 16; i.required = true; i.placeholder = 'Your name'; i.value = S.who; i.autocomplete = 'nickname'; i.enterKeyHint = 'done';
+    f.onsubmit = e => { e.preventDefault(); const n = i.value.trim(); if (!n) return i.focus(); S.who = n; S.due[b] = { n, s: best }; save(); i.blur(); board(b, box); };
+    row.append(i, go); f.append(lab, row); out.push(f);
+  }
+  box.querySelector('.bd').replaceChildren(...out, note, list); const h = box.querySelector('.bn'); if (h) h.textContent = BOARDS.find(x => x[0] === b)[1];
+  try {
+    const sent = await send(b), all = Object.entries(await net(b) || {}).filter(([, x]) => typeof x?.n === 'string' && x.s > 0).sort((p, q) => q[1].s - p[1].s); if (me !== looking) return;
+    let rank = 0; const mine = whoKey(S.who), rows = all.map(([k, x], j) => { if (!j || x.s < all[j - 1][1].s) rank = j + 1; const li = el('li', S.who && k === mine ? 'me' : ''); li.append(el('span', 'rk', rank), el('span', 'nm', x.n), el('b', '', x.s)); return li; });
+    list.replaceChildren(...rows.filter((r, j) => j < 10 || r.className)); note.textContent = !sent ? 'Your score is saved here and will be added when the connection is back.' : rows.length ? '' : 'No scores yet. Yours could be the first.';
+  } catch { if (me === looking) note.textContent = S.due[b] ? 'Can’t reach the leaderboard. Your score is saved here and will be added later.' : 'Can’t reach the leaderboard. Check the internet connection.'; }
+}
+function openBoard(b) { document.querySelectorAll('#lbt button').forEach(x => x.setAttribute('aria-pressed', x.value === b)); board(b, $('#lb'), true); if (!$('#lb').open) sheet('#lb'); }
 
 /* ---------- small helpers ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -5890,7 +5951,7 @@ const team = () => S.game.teams[S.game.turn];
 const right = (y, cards, i) => (i === 0 || BY_KEY.get(cards[i - 1]).y <= y) && (i === cards.length || y <= BY_KEY.get(cards[i]).y);
 function newGame() {
   const solo = S.mode === 'solo';
-  const g = { mode: S.mode, g: [...S.g], l: S.l, turn: 0, phase: 'ready', song: null, off: false, at: null, heard: false, ok: null, over: false, best0: S.best,
+  const g = { mode: S.mode, g: [...S.g], l: S.l, turn: 0, phase: 'ready', song: null, off: false, at: null, heard: false, ok: null, over: false, best0: S.bests[boardOf(S.l)] || 0,
     teams: solo ? [{ name: 'Solo', cards: [] }] : Array.from({ length: S.n }, (_, i) => ({ name: teamName(i), cards: [] })) };
   for (const t of g.teams) { const k = starter(g); if (!k) return; t.cards.push(k); S.played[k] = Date.now(); }
   S.game = g; ahead = null; clip = null; audio.removeAttribute('src'); save(); show('turn'); prepare(0);
@@ -5916,7 +5977,7 @@ function lock() {
   g.ok = right(s.y, t.cards, g.at); g.phase = 'shown';
   if (g.ok) t.cards.splice(g.at, 0, s.k);
   if (g.mode === 'solo' ? !g.ok : t.cards.length >= GOAL) g.over = true;
-  if (g.mode === 'solo') { S.best = Math.max(S.best, t.cards.length - 1); }
+  if (g.mode === 'solo') { const b = boardOf(g.l); S.bests[b] = Math.max(S.bests[b] || 0, t.cards.length - 1); }
   save(); draw2(true); try { navigator.vibrate?.(g.ok ? 40 : [60, 60, 120]); } catch {}
   if (!g.over) prepare(g.mode === 'solo' ? 0 : (g.turn + 1) % g.teams.length);
 }
@@ -5943,7 +6004,7 @@ function mystery(inLine) {
 function draw2(justLocked) {
   const g = S.game, t = team(), solo = g.mode === 'solo', line = $('.line'), dock = $('.dock'), top = line.scrollTop;
   $('#who').textContent = solo ? 'Solo' : t.name;
-  $('#tally').replaceChildren(...(solo ? [li(`${t.cards.length - 1} placed`, true), li(`best ${S.best}`)] : g.teams.map((x, i) => li(`${x.name}: ${x.cards.length}`, i === g.turn))));
+  $('#tally').replaceChildren(...(solo ? [li(`${t.cards.length - 1} placed`, true), li(`best ${S.bests[boardOf(g.l)] || 0}`)] : g.teams.map((x, i) => li(`${x.name}: ${x.cards.length}`, i === g.turn))));
   function li(text, on) { const n = el('li', on ? 'on' : '', text); return n; }
   if (!solo) $('#tally .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
@@ -6028,7 +6089,8 @@ function grab(n) {
 function drawOver() {
   const g = S.game, solo = g.mode === 'solo', w = team(), n = w.cards.length - 1, s = BY_KEY.get(g.song);
   $('#oh').textContent = solo ? (n === 1 ? '1 song placed' : `${n} songs placed`) : `${w.name} wins`;
-  $('#ob').textContent = solo ? (n > g.best0 ? 'That’s your best yet.' : `Your best is ${S.best}.`) : '';
+  $('#ob').textContent = solo ? (n > g.best0 ? 'That’s your best yet.' : `Your best is ${S.bests[boardOf(g.l)] || 0}.`) : '';
+  $('#overb').hidden = !solo || !BOARD; if (solo && BOARD) board(boardOf(g.l), $('#overb'), n > g.best0);
   $('#lastt').hidden = !solo; $('#last').replaceChildren(...(solo && s ? [spine(s, true)] : []));
   $('#standt').hidden = solo; $('#stand').replaceChildren(...(solo ? [] : [...g.teams].sort((a, b) => b.cards.length - a.cards.length).map(t => { const li = el('li'); li.append(el('span', '', t.name), el('b', '', t.cards.length)); return li; })));
   $('#tlt').textContent = solo ? 'Your timeline' : `${w.name}’s timeline`; $('#tl').replaceChildren(...w.cards.map(k => spine(BY_KEY.get(k), true)));
@@ -6079,6 +6141,8 @@ $('#all').onclick = () => { S.g = S.g.length === GENRES.length ? [] : GENRES.map
 $('#go').onclick = () => { if (S.game && !S.game.over) show('turn'); else newGame(); };
 $('#fresh').onclick = newGame; $('#leave').onclick = () => { audio.pause(); show('setup'); };
 $('#again').onclick = newGame; $('#change').onclick = () => show('setup');
+for (const [id, name] of BOARDS) { const b = el('button', '', name); b.type = 'button'; b.value = id; b.onclick = () => openBoard(id); $('#lbt').append(b); }
+$('#ranks').hidden = !BOARD; $('#ranks').onclick = () => openBoard(boardOf(S.l || 'X')); addEventListener('online', sendAll); sendAll();
 $('#howto').onclick = () => sheet('#ru'); $('#hist').onclick = openPlayed;
 $('#wipe').onclick = () => { S.played = {}; S.bad = {}; save(); openPlayed(); };
 $('#share').hidden = location.protocol === 'file:';
