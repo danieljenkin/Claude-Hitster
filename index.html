@@ -82,11 +82,21 @@ body:not([data-s=setup]) .clip{display:none}
 #tally li{flex:none;padding:3px 10px;border:2px solid #000;border-radius:7px;font-size:15px;font-weight:650;white-space:nowrap}
 #tally .on{background:#000;color:var(--yellow)}
 .line{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px var(--pad);display:flex;flex-direction:column;gap:6px;outline:0}
-.sp{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:13px;align-items:center;min-height:58px;padding:6px 12px;border-radius:7px;background:var(--c);color:var(--o);text-decoration:none}
+.sp{flex:none;display:grid;position:relative;grid-template-columns:auto minmax(0,1fr) auto;column-gap:13px;align-items:center;min-height:58px;padding:6px 12px;border-radius:7px;background:var(--c);color:var(--o);text-decoration:none}
 .sp b{font:400 32px/1 Cap,Georgia,serif}
 /* a hidden widest year in every card keeps the titles in one line, at any text size */
 .sp b::after{content:"2024";display:block;height:0;overflow:hidden;visibility:hidden}
 .w{min-width:0}
+a.w{text-decoration:none}
+a.w::after{content:"";position:absolute;inset:0}
+.line .sp[data-k]{cursor:pointer}
+.pv{position:relative;z-index:1;width:38px;height:38px;padding:0;border:2.5px solid currentColor;border-radius:50%;background:none;display:grid;place-items:center}
+.pv::before{content:"";width:13px;height:14px;background:currentColor;clip-path:polygon(12% 0,100% 50%,12% 100%)}
+.pv[data-s=on]::before{clip-path:polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,0 100%)}
+.pv[data-s=wait]{border-right-color:transparent;animation:spin 1s linear infinite}
+.pv[data-s=wait]::before{visibility:hidden}
+.pv::after{content:"";position:absolute;inset:-6px}
+.sp :focus-visible{outline-color:currentColor}
 .w .t,.w .a{display:block}
 .sp .t,.sp .a,.myst .t,.myst .a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .sp .t,.myst .t{font-weight:750}
@@ -204,7 +214,7 @@ dialog li::marker{font-weight:800}
   <p id="ob"></p>
   <h2 id="standt">Cards</h2><ol id="stand"></ol>
   <h2 id="lastt">The one that got you</h2><div id="last" class="stack"></div>
-  <h2 id="tlt"></h2><p class="fine">Tap a song to open it in Spotify.</p><div id="tl" class="stack"></div>
+  <h2 id="tlt"></h2><p class="fine">Tap the play button for the clip, or the song to open it in Spotify.</p><div id="tl" class="stack"></div>
   <div class="bar"><button type="button" class="big" id="again">Play again</button><button type="button" class="txt" id="change">Change the game</button></div>
 </section>
 
@@ -218,6 +228,8 @@ dialog li::marker{font-weight:800}
     <li>If you’re right, the card stays. If you’re wrong, it disappears. Then the next team goes.</li>
     <li>The first team with ten cards wins. The card you started with counts.</li>
   </ol>
+  <h3>Hear a song again</h3>
+  <p>Tap any song on your timeline to play its clip. The mystery song pauses while it plays.</p>
   <h3>Same year twice</h3>
   <p>Two songs from the same year can go either way round.</p>
   <h3>Solo</h3>
@@ -230,7 +242,7 @@ dialog li::marker{font-weight:800}
   <button type="button" class="txt x">Close</button>
   <h2 id="pl-h">Songs played</h2>
   <p id="none">No songs yet. Each one you play is listed here and won’t come up again until everything else has.</p>
-  <div id="some"><p>Tap a song to open it in Spotify. These won’t come up again until everything else has.</p><div id="list" class="stack"></div>
+  <div id="some"><p>Tap the play button for the clip, or the song to open it in Spotify. These won’t come up again until everything else has.</p><div id="list" class="stack"></div>
   <button type="button" class="txt" id="wipe">Forget these songs</button></div>
 </dialog>
 
@@ -5773,11 +5785,11 @@ async function yearHolds(s, list) {
   }
   return first === 9999 || !(first < s.y || (s.y >= 2005 && first > s.y + 1));
 }
-async function locate(s) {
+async function locate(s, anyYear) {
   const act = main(s.a), look = async q => matches((await deezer('/search?limit=25&q=' + encodeURIComponent(q)))?.data, s);
   let l = await look(`${forQuery(act)} ${forQuery(s.t)}`);
   if (!l.length && lead(act) !== act) l = await look(`${forQuery(lead(act))} ${forQuery(s.t)}`);
-  if (!l.length || !(await yearHolds(s, l))) return null;
+  if (!l.length || !(anyYear || await yearHolds(s, l))) return null;
   return { k: s.k, id: l[0].id, clip: l[0].clip, got: Date.now() };
 }
 
@@ -5819,12 +5831,12 @@ function starter(game) {
 
 /* ---------- the clip ---------- */
 const audio = new Audio(); audio.preload = 'auto';
-let clip = null, ahead = null;
-function mount(c) { clip = c; audio.src = c.clip; audio.load(); quiet(); }
+let clip = null, ahead = null; const known = new Map();
+function mount(c) { clip = c; known.set(c.k, c); audio.src = c.clip; audio.load(); quiet(); }
 /* what a lock screen or headset may show: never the real song */
-function quiet() { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mystery song', artist: 'First Pressing', album: '' }); for (const a of ['seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'seekto', 'stop']) try { navigator.mediaSession.setActionHandler(a, null); } catch {} navigator.mediaSession.setActionHandler('play', () => play()); navigator.mediaSession.setActionHandler('pause', () => audio.pause()); } catch {} }
+function quiet() { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mystery song', artist: 'First Pressing', album: '' }); for (const a of ['seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'seekto', 'stop']) try { navigator.mediaSession.setActionHandler(a, null); } catch {} navigator.mediaSession.setActionHandler('play', () => play()); navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); hush(); }); } catch {} }
 async function play() {
-  const g = S.game; if (!clip) return;
+  const g = S.game; if (!clip) return; hush();
   if (Date.now() - clip.got > 12 * 60000) await renew();
   if (audio.ended) audio.currentTime = 0;
   if (audio.error) audio.load();
@@ -5846,6 +5858,33 @@ function meter() {
   b.style.setProperty('--p', Math.min(100, t / d * 100) + '%');
 }
 
+/* ---------- hearing a song that is already on the table ---------- */
+const sample = new Audio(); let heardKey = null, state = '', turnNo = 0;
+/* a moment of silence, played inside the tap, lets iPhones play the clip that arrives a little later */
+const HUSH = (() => { const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), t = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  t(0, 'RIFF'); v.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); t(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b)); })();
+function hush() { turnNo++; heardKey = null; state = ''; sample.pause(); marks(); }
+function marks() { document.querySelectorAll('.sp[data-k]').forEach(n => { const mine = n.dataset.k === heardKey, b = n.querySelector('.pv'); b.dataset.s = mine ? state : ''; b.setAttribute('aria-label', `${mine ? 'Stop' : 'Play'} ${BY_KEY.get(n.dataset.k).t}`); }); }
+sample.addEventListener('ended', () => { if (state === 'on') hush(); });
+async function hear(s, card) {
+  if (heardKey === s.k) return hush();
+  hush(); audio.pause(); const mine = turnNo; heardKey = s.k; state = 'wait'; marks();
+  sample.src = HUSH; sample.play().catch(() => {});
+  try {
+    let c = known.get(s.k);
+    if (!c || Date.now() - c.got > 12 * 60000) c = await locate(s, true);
+    if (turnNo !== mine) return;
+    if (!c) throw new Fail('none');
+    known.set(s.k, c); sample.src = c.clip; await sample.play();
+    if (turnNo === mine) { state = 'on'; marks(); }
+  } catch (e) {
+    if (turnNo !== mine) return;
+    known.delete(s.k); hush(); const a = card.querySelector('.a');
+    a.textContent = e.kind === 'none' ? 'No clip for this one' : e.kind === 'offline' ? 'Can’t reach Deezer' : 'Didn’t start, tap again'; setTimeout(() => { a.textContent = s.a; }, 2500);
+  }
+}
+
 /* ---------- playing the game ---------- */
 const team = () => S.game.teams[S.game.turn];
 const right = (y, cards, i) => (i === 0 || BY_KEY.get(cards[i - 1]).y <= y) && (i === cards.length || y <= BY_KEY.get(cards[i]).y);
@@ -5859,7 +5898,7 @@ function newGame() {
 /* find the next song early, so Play works straight away */
 function prepare(i) { const g = S.game; if (!g || g.over) return; const p = draw(g, g.teams[i].cards); p.catch(() => {}); ahead = { i, g, p }; }
 async function nextSong() {
-  const g = S.game; g.phase = 'hear'; g.song = null; g.at = null; g.heard = false; g.ok = null; clip = null; save(); draw2();
+  const g = S.game; hush(); g.phase = 'hear'; g.song = null; g.at = null; g.heard = false; g.ok = null; clip = null; save(); draw2();
   try {
     const job = ahead && ahead.i === g.turn && ahead.g === g ? ahead.p : draw(g, team().cards); ahead = null;
     const c = await job; if (S.game !== g || g.phase !== 'hear') return;
@@ -5882,7 +5921,7 @@ function lock() {
   if (!g.over) prepare(g.mode === 'solo' ? 0 : (g.turn + 1) % g.teams.length);
 }
 function onward() {
-  const g = S.game; audio.pause();
+  const g = S.game; audio.pause(); hush();
   if (g.over) return show('over');
   if (g.mode === 'solo') return nextSong();
   g.turn = (g.turn + 1) % g.teams.length; g.phase = 'ready'; g.song = null; g.at = null; g.ok = null; save(); draw2(); $('.line').scrollTop = 0;
@@ -5891,9 +5930,10 @@ function onward() {
 /* ---------- drawing the turn ---------- */
 const tint = (n, y) => { const d = Math.floor(y / 10) * 10; n.style.setProperty('--c', COLOURS[d]); n.style.setProperty('--o', DARK_TEXT.has(d) ? '#000' : '#fff'); return n; };
 function spine(s, link) {
-  const n = tint(el(link ? 'a' : 'div', 'sp'), s.y), w = el('span', 'w');
-  if (link) { n.href = spotifyLink(s); n.target = '_blank'; n.rel = 'noopener'; }
-  w.append(el('span', 't', s.t), el('span', 'a', s.a)); n.append(el('b', '', s.y), w); return n;
+  const n = tint(el('div', 'sp'), s.y), w = el(link ? 'a' : 'span', 'w'), b = el('button', 'pv'); b.type = 'button'; n.dataset.k = s.k;
+  if (link) { w.href = spotifyLink(s); w.target = '_blank'; w.rel = 'noopener'; w.onclick = () => hush(); }
+  (link ? b : n).onclick = () => hear(s, n);
+  w.append(el('span', 't', s.t), el('span', 'a', s.a)); n.append(el('b', '', s.y), w, b); return n;
 }
 function mystery(inLine) {
   const n = el('div', 'myst'), r = el('span', 'rec'), w = el('span', 'w'); r.append(el('i', '', '?')); r.setAttribute('aria-hidden', 'true');
@@ -5918,7 +5958,7 @@ function draw2(justLocked) {
         b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label', 'Place here: ' + b.textContent); b.onclick = () => place(i); out.push(b);
       }
     }
-    if (wrong && justLocked && g.at === i) { const n = spine(s); n.classList.add('flip', 'lost'); out.push(n); }
+    if (wrong && justLocked && g.at === i) { const n = spine(s); n.onclick = null; n.querySelector('.pv').remove(); delete n.dataset.k; n.classList.add('flip', 'lost'); out.push(n); }
     if (i < cards.length) { const n = spine(BY_KEY.get(cards[i])); if (justLocked && g.ok && i === g.at) n.classList.add('flip'); else if (g.phase === 'shown' && g.ok && i === g.at) n.classList.add('new'); out.push(n); }
   }
   line.replaceChildren(...out); line.scrollTop = top; line.classList.toggle('hearing', hearing);
@@ -5940,12 +5980,12 @@ function draw2(justLocked) {
     tint(dock, s.y); const nx = solo ? null : g.teams[(g.turn + 1) % g.teams.length].name;
     const res = el('p', 'res', g.ok ? (g.over ? 'Right. That’s ten cards!' : 'Right, it stays.') : solo ? 'Wrong. That ends your run.' : 'Wrong, the card is gone.'); res.setAttribute('role', 'status');
     const who = el('div', 'ans'), w = el('div', 'w'); w.append(el('p', 't', s.t), el('p', 'a', s.a)); who.append(el('b', '', s.y), w);
-    const acts = el('div', 'acts'), a = el('a', 'txt', 'Full song on Spotify'); a.href = spotifyLink(s); a.target = '_blank'; a.rel = 'noopener'; a.onclick = () => audio.pause();
+    const acts = el('div', 'acts'), a = el('a', 'txt', 'Full song on Spotify'); a.href = spotifyLink(s); a.target = '_blank'; a.rel = 'noopener'; a.onclick = () => { audio.pause(); hush(); };
     const x = el('button', 'txt', 'Wrong year?'); x.type = 'button'; x.onclick = () => { S.bad[s.k] = 1; save(); x.textContent = 'Won’t come up again'; x.disabled = true; };
     acts.append(a, x); d.push(res, who); if (g.off) d.push(el('p', 'note', `Nothing new was left at the level you picked, so this was ${{ H: 'a hit', M: 'a medium one', D: 'a deep cut' }[s.l]}.`));
     d.push(acts, big(g.over ? (solo ? 'See your score' : 'See the result') : solo ? 'Next song' : `Pass to ${nx}`, onward));
   }
-  dock.replaceChildren(...d); meter();
+  dock.replaceChildren(...d); meter(); marks();
   if (justLocked) dock.querySelector('.big').focus({ preventScroll: true });
 }
 const tip = t => { const n = $('#tip'); if (n) n.textContent = t; };
@@ -5999,6 +6039,7 @@ let lockOn = null;
 async function awake(on) { try { if (on && !lockOn) { lockOn = await navigator.wakeLock?.request('screen'); lockOn?.addEventListener('release', () => { lockOn = null; }); } else if (!on && lockOn) { lockOn.release(); lockOn = null; } } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.s === 'turn') awake(true); });
 function show(s) {
+  hush();
   document.body.dataset.s = s; for (const id of ['setup', 'turn', 'over']) $('#' + id).hidden = id !== s; scrollTo(0, 0); awake(s === 'turn');
   if (s === 'setup') setup(); if (s === 'over') drawOver(); if (s === 'turn') { draw2(); if (S.game.phase === 'hear') resumeSong(); else if (S.game.phase === 'ready' && !ahead) prepare(S.game.turn); }
 }
@@ -6018,7 +6059,7 @@ function setup() {
 function sheet(id) { const d = $(id); if (!d.open) d.showModal(); d.scrollTop = 0; }
 function openPlayed() {
   const l = Object.entries(S.played).filter(([k]) => k !== (S.game?.phase === 'hear' ? S.game.song : '')).sort((a, b) => b[1] - a[1]).slice(0, 80).map(([k]) => BY_KEY.get(k)).filter(Boolean);
-  $('#list').replaceChildren(...l.map(s => spine(s, true))); $('#none').hidden = l.length > 0; $('#some').hidden = !l.length; sheet('#pl');
+  $('#list').replaceChildren(...l.map(s => spine(s, true))); $('#none').hidden = l.length > 0; $('#some').hidden = !l.length; sheet('#pl'); marks();
 }
 
 /* ---------- wiring ---------- */
@@ -6042,7 +6083,7 @@ $('#howto').onclick = () => sheet('#ru'); $('#hist').onclick = openPlayed;
 $('#wipe').onclick = () => { S.played = {}; S.bad = {}; save(); openPlayed(); };
 $('#share').hidden = location.protocol === 'file:';
 $('#share').onclick = async () => { const url = location.origin + location.pathname, b = $('#share'); try { if (navigator.share) return await navigator.share({ title: 'First Pressing', text: 'A music timeline game', url }); await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Share the game'; }, 1800); } catch {} };
-document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x').onclick = () => d.close(); d.addEventListener('click', e => { if (e.target === d) d.close(); }); });
+document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x').onclick = () => d.close(); d.addEventListener('close', hush); d.addEventListener('click', e => { if (e.target === d) d.close(); }); });
 show('setup');
 })();
 </script>
